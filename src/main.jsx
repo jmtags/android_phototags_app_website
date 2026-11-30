@@ -37,6 +37,7 @@ import BoothExperiences from './BoothExperiences';
 import UserManual from './UserManual';
 import LightAdmin from './LightAdmin';
 import LightPage from './LightPage';
+import BusinessGallery from './BusinessGallery';
 import BusinessTransactionsSection from './BusinessTransactionsSection';
 
 const ADMIN_USERNAME = 'admin';
@@ -119,9 +120,26 @@ const HOME_LICENSE_PLAN_FALLBACK = [
 ];
 const appVersions = [
   {
+    versionName: '0.2.120',
+    versionCode: 131,
+    label: 'Latest release',
+    date: 'November 30, 2026',
+    summary: 'A private business photo gallery for finished layouts, organized by device and date, with seven-day online storage.',
+    sections: [{
+      title: 'Business Photo Gallery',
+      items: [
+        'Browse finished layouts in the business portal using device tabs and date folders.',
+        'Sort files by time and select a layout for a side preview or full image.',
+        'Securely paired devices upload finished layouts even when download QR is disabled.',
+        'Business layouts stay online for seven days from upload; QR download links still expire after 30 minutes.',
+        'Internet is required. Failed uploads are not automatically retried, and older QR uploads are not added to the gallery.'
+      ]
+    }]
+  },
+  {
     versionName: '0.2.107',
     versionCode: 118,
-    label: 'Latest release',
+    label: 'Previous release',
     date: 'November 25, 2026',
     summary: 'Newspaper Booth brings full A4 keepsakes to PhotoTags, with four designs and 1–4 shots per template. Guests can choose their experience from the customer mode menu.',
     sections: [
@@ -1203,7 +1221,7 @@ const policyContent = {
   privacy: {
     eyebrow: 'Privacy Policy',
     title: 'PhotoTags Privacy Policy',
-    updated: 'Last updated: September 7, 2026',
+    updated: 'Last updated: November 30, 2026',
     intro: 'PhotoTags is built for quick photobooth sessions, APK downloads, customer reviews, and temporary QR photo downloads.',
     sections: [
       {
@@ -1212,7 +1230,7 @@ const policyContent = {
       },
       {
         title: 'Temporary Photo Downloads',
-        body: 'Finished photobooth photos uploaded for QR download are stored in a private Supabase Storage bucket and are intended to expire after 30 minutes. Download pages use short-lived signed URLs and reject expired codes.'
+        body: 'Finished layouts use private storage. QR download links expire after 30 minutes. Securely paired business devices also upload finished layouts to their private business gallery, including when QR downloads are disabled. Business layouts are retained for 7 days from upload; other QR uploads are retained for 24 hours. Individual camera captures are not included in the business gallery. Expired files become eligible for automatic storage cleanup. Previews use short-lived signed URLs.'
       },
       {
         title: 'How We Use Information',
@@ -1965,6 +1983,7 @@ function ActivationPage() {
 }
 
 function BusinessPage() {
+  const [portalTab, setPortalTab] = useState('overview');
   const [mode, setMode] = useState('login');
   const [authForm, setAuthForm] = useState(BUSINESS_AUTH_INITIAL);
   const [paymongoForm, setPaymongoForm] = useState(PAYMONGO_FORM_INITIAL);
@@ -2186,7 +2205,7 @@ function BusinessPage() {
   const summary = dashboard.summary;
 
   return (
-    <main className="business-shell">
+    <main className={`business-shell ${portalTab === 'gallery' ? 'business-gallery-shell' : ''}`}>
       <header className="business-header">
         <a className="brand" href="/" aria-label="PhotoTags home">
           <img src="/assets/logo-dark.png" alt="" />
@@ -2204,6 +2223,11 @@ function BusinessPage() {
         <ShieldCheck aria-hidden="true" />
       </section>
 
+      <nav className="business-portal-nav" aria-label="Business portal">
+        <button type="button" aria-pressed={portalTab === 'overview'} onClick={() => setPortalTab('overview')}>Overview</button>
+        <button type="button" aria-pressed={portalTab === 'gallery'} onClick={() => setPortalTab('gallery')}>Photo gallery</button>
+      </nav>
+      {portalTab === 'gallery' ? <BusinessGallery /> : <>
       <section className="business-status-grid">
         <article><span>PayMongo keys</span><strong>{settings.paymongoConnected ? 'Saved' : 'Not configured'}</strong></article>
         <article><span>QRPH</span><strong>{settings.qrphEnabled ? 'Enabled' : 'Not enabled'}</strong></article>
@@ -2289,6 +2313,7 @@ function BusinessPage() {
           )) : <p className="queue-empty">No payment sessions yet.</p>}
         </div>
       </section>
+      </>}
       {paymongoToast ? (
         <div className={`business-toast business-toast-${paymongoToast.type}`} role={paymongoToast.type === 'error' ? 'alert' : 'status'} aria-atomic="true">
           {paymongoToast.type === 'loading' ? <Loader2 size={20} className="spin" aria-hidden="true" /> :

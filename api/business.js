@@ -2,6 +2,7 @@ const auth = require('../server/business-auth');
 const dashboard = require('../server/business-dashboard');
 const pairingCode = require('../server/business-pairing-code');
 const paymongo = require('../server/business-paymongo');
+const gallery = require('../server/business-gallery');
 const transactions = require('../server/business-transactions');
 
 function routeName(request) {
@@ -10,6 +11,8 @@ function routeName(request) {
 
 module.exports = async function handler(request, response) {
   const route = routeName(request);
+
+  if (route === 'gallery') return gallery(request, response);
 
   if (route === 'transactions') {
     await transactions(request, response);

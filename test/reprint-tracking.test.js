@@ -272,7 +272,7 @@ test('newspaper migration accepts QR modes and syncs one A4 print for coin, vouc
     constraint payment_sessions_mode check (mode in ('photobooth', 'photo_id', 'receiptbooth', 'reprint'))
   );`);
   const newspaperMigration = readFileSync('supabase/migrations/202611250001_newspaper_booth_payments.sql', 'utf8');
-  assert.ok(readFileSync('supabase/one_time_supabase_setup.sql', 'utf8').endsWith(newspaperMigration));
+  assert.ok(readFileSync('supabase/one_time_supabase_setup.sql', 'utf8').includes(newspaperMigration));
   await pg.exec(newspaperMigration);
   await pg.exec(newspaperMigration);
   for (const mode of ['photobooth', 'photo_id', 'receiptbooth', 'newspaper', 'reprint']) {

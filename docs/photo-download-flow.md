@@ -80,7 +80,7 @@ https://phototags.vercel.app/download/{code}
 ```
 
 The API creates one database row server-side with a 30-minute expiry and stores both object paths when GIF was requested. Android does not need direct table insert permissions or the Supabase service role key.
-Each session is retained for 24 hours for operational recovery, then both objects become eligible for automatic deletion. The private bucket rejects individual files larger than 15 MB.
+Anonymous QR sessions are retained for 24 hours for operational recovery. Securely authenticated business-device uploads are retained for 7 days for the private business gallery; QR links still expire after 30 minutes. See [business gallery setup](business-photo-gallery.md). After the retention deadline, both objects become eligible for automatic deletion. The private bucket rejects individual files larger than 15 MB.
 
 ## Website Behavior
 

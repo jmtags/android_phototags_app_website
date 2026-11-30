@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/business/gallery", "destination": "/api/business?route=gallery" },
     {
       "source": "/api/business/transactions",
       "destination": "/api/business?route=transactions"

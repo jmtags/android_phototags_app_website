@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { authenticateDevice } = require('../server/_device-payments');
 const { createClient } = require('@supabase/supabase-js');
 
 const BUCKET_NAME = 'photobooth-downloads';
@@ -197,9 +198,18 @@ async function handleUpload(request, response, {
     return;
   }
 
+  let galleryDevice = null;
+  if (body.deviceId || request.headers.authorization) {
+    if (typeof body.deviceId !== 'string' || !body.deviceId || body.deviceId.length > 200) {
+      return sendJson(response, 400, { ok: false, status: 'invalid_device_id' });
+    }
+    galleryDevice = await authenticateDevice(supabase, request, response, body.deviceId);
+    if (!galleryDevice) return;
+  }
+
   const now = getNow();
   const expiresAt = new Date(now.getTime() + DOWNLOAD_TTL_MINUTES * 60 * 1000);
-  const cleanupAfter = new Date(now.getTime() + PHOTO_RETENTION_HOURS * 60 * 60 * 1000);
+  const cleanupAfter = new Date(now.getTime() + (galleryDevice ? 7 * 24 : PHOTO_RETENTION_HOURS) * 60 * 60 * 1000);
   const datePrefix = now.toISOString().slice(0, 10).replace(/-/g, '/');
 
   for (let attempt = 0; attempt < MAX_CODE_ATTEMPTS; attempt += 1) {
@@ -233,6 +243,7 @@ async function handleUpload(request, response, {
     const { error: insertError } = await supabase
       .from('photo_downloads')
       .insert({
+        ...(galleryDevice ? { gallery_business_id: galleryDevice.business_id, gallery_device_id: galleryDevice.device_id } : {}),
         code,
         file_path: filePath,
         gif_file_path: gifFilePath,

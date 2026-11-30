@@ -1,0 +1,69 @@
+# Business photo gallery
+
+The business portal has Overview and Photo gallery tabs. The gallery shows finished
+JPEG/PNG/WebP layouts grouped by device and upload date in Asia/Manila, with newest
+or oldest first, 24 files per page, and a separate file preview. Individual camera
+captures and animated GIFs are not listed.
+
+## Setup
+
+1. Apply `supabase/migrations/202611300001_business_photo_gallery.sql` to the
+   website database through the normal migration process. The same SQL is included
+   in `supabase/one_time_supabase_setup.sql` for fresh installations. This adds two
+   nullable ownership columns, an index, and a service-role-only reporting function.
+   It does not update or delete existing records.
+2. Deploy the website. `/api/business/gallery` uses the existing business router;
+   no additional Vercel function or environment variable is required. Existing
+   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` configuration is used server-side.
+3. Install the gallery-enabled Android app. Pair the device securely with the
+   business portal. Older pairings without a stored device payment token need a
+   fresh pairing code; enabling PayMongo or taking a payment is not required.
+4. Confirm the existing hourly `cleanup-photo-downloads` job is configured and
+   running. It already uses each row's `cleanup_after` deadline, so its code does
+   not need to change. Expired gallery files are hidden immediately; physical
+   removal occurs on the next successful cleanup run.
+
+Do not change the main website's Vercel Root Directory or the separate Light
+service. This feature uses Android business ownership and the existing private
+`photobooth-downloads` bucket; it does not use Light records.
+
+## Upload and access behavior
+
+`POST /api/upload` still accepts anonymous QR uploads. Supplying a `deviceId`
+requires the existing paired-device Bearer token. The server validates the token
+and active business, derives the business ID from the device record, and snapshots
+both IDs on the upload row. A client-supplied business ID is ignored.
+
+Authenticated layouts have a seven-day retention deadline from upload. Anonymous
+QR uploads keep their existing 24-hour retention. QR codes still expire after
+30 minutes in both cases. Existing uploads are not backfilled: they have no
+trusted device association.
+
+The Android finished-layout export uploads to the gallery even when download QR
+is disabled. Work remains on the existing background executor, independent of
+printing and local saving. When business association fails, QR-enabled sessions
+fall back to the existing anonymous QR flow. Gallery-only upload failures are
+logged without interrupting the session. Internet is required; failed uploads are
+not queued for later retry or backfill. Local copies remain the recovery source.
+
+Business sessions are required to list files or request a preview. The SQL
+function scopes all results to the authenticated business's snapshot ID and
+excludes missing Storage objects, unfinished uploads and expired records.
+Re-pairing a device does not transfer previous business photos. Historical device
+tabs remain visible to the business that owned those photos until they expire.
+Preview URLs expire within five minutes, capped by the file's retention deadline;
+the UI provides Reload preview when a link expires. No bucket is made public.
+
+## Validation
+
+`npm test` covers ownership, re-pairing isolation, retention, incomplete uploads,
+sorting/pagination, filter validation, endpoint authentication and unchanged QR
+expiry/anonymous upload behavior using local PGlite and mocked Storage signing.
+`npm run build` checks the frontend. Android JVM tests and Kotlin compilation
+check the app change. Browser checks use mocked business API responses and do not
+establish that a live business login or real device upload has succeeded.
+
+After setup, verify on a securely paired device with QR enabled and disabled:
+finish a layout, confirm local saving/printing, open its device/date folder in
+the business portal, and view it while signed in. Also confirm a second business
+cannot retrieve its file ID. Never use live payments for this check.
