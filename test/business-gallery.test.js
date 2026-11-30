@@ -100,6 +100,38 @@ test('preview signing never outlives the retention deadline', async () => {
   assert.equal(signedSeconds, 30);
 });
 
+test('thumbnail signing is bounded to page IDs and authenticated ownership, with retention-capped URLs', async () => {
+  const queries = [];
+  let signingFails = false;
+  const db = {
+    rpc: async () => ({ data: { files: [{ id: FILE, name: 'layout.jpg' }], selected: null } }),
+    from(table) {
+      assert.equal(table, 'photo_downloads');
+      return { select() { return this; }, eq(key, value) { queries.push([key, value]); return this; },
+        in(key, value) { queries.push([key, value]); return this; },
+        async gt(key, value) {
+          queries.push([key, value]);
+          return { data: [{ id: FILE, file_path: 'owned.jpg', cleanup_after: '2026-12-01T00:00:30Z' }] };
+        } };
+    },
+    storage: { from: () => ({ createSignedUrls: async (paths, seconds) => {
+      assert.deepEqual(paths, ['owned.jpg']); assert.equal(seconds, 30);
+      return signingFails ? { error: new Error('Storage unavailable') }
+        : { data: [{ path: 'owned.jpg', signedUrl: 'https://storage.test/thumbnail' }] };
+    } }) }
+  };
+  const handler = createGalleryHandler({ createClient: () => db, authenticate: async () => ({ business: { id: A, status: 'active' } }),
+    now: () => Date.parse('2026-12-01T00:00:00Z') });
+  const result = await call(handler, { url: `/?businessId=${B}&filePath=foreign.jpg` });
+  assert.equal(result.code, 200);
+  assert.deepEqual(queries, [['gallery_business_id', A], ['id', [FILE]], ['cleanup_after', '2026-12-01T00:00:00.000Z']]);
+  assert.equal(result.body.files[0].thumbnailUrl, 'https://storage.test/thumbnail');
+  assert.equal(JSON.stringify(result.body).includes('owned.jpg'), false);
+  signingFails = true;
+  const fallback = await call(handler);
+  assert.equal(fallback.code, 200); assert.equal(fallback.body.files[0].thumbnailUrl, undefined);
+});
+
 test('handler requires an active business session and signs only owned paths', async () => {
   let auth = null;
   const paths = [];

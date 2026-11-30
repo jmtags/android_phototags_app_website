@@ -2,7 +2,7 @@
 
 The business portal has Overview and Photo gallery tabs. The gallery shows finished
 JPEG/PNG/WebP layouts grouped by device and upload date in Asia/Manila, with newest
-or oldest first, 24 files per page, and a separate file preview. Individual camera
+or oldest first, 24 files per page with small lazy-loaded thumbnails, and a separate file preview. Individual camera
 captures and animated GIFs are not listed.
 
 ## Setup
@@ -53,6 +53,17 @@ Re-pairing a device does not transfer previous business photos. Historical devic
 tabs remain visible to the business that owned those photos until they expire.
 Preview URLs expire within five minutes, capped by the file's retention deadline;
 the UI provides Reload preview when a link expires. No bucket is made public.
+
+The preview includes Print and Download buttons. Each action refreshes business
+authorization and fetches the full original image before opening an image-only
+browser print view or saving the file with its displayed filename. Print uses
+the browser's printer dialog; it does not send a new print job to the Android
+booth. Pop-ups must be allowed for the print view. Download uses a local Blob URL
+so cross-origin Storage URLs save the image instead of opening another tab.
+Thumbnail URLs are signed in one batch for only the current page, with a second
+business ownership filter and the same retention cap. Thumbnail display contains
+the whole layout without cropping; it uses the existing original image and does
+not require Supabase image transformation or another database migration.
 
 ## Validation
 

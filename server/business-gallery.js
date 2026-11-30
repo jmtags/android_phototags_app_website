@@ -34,6 +34,24 @@ function createGalleryHandler({ createClient = createClientFromEnv, authenticate
       if (error || !data) return sendJson(response, 503, { ok: false, status: 'gallery_unavailable' });
       const selected = data.selected;
       delete data.selected;
+      // Sign only the current page's owned files; never accept client paths.
+      if (!params.p_file_id && data.files?.length) {
+        const { data: rows, error: lookupError } = await db.from('photo_downloads')
+          .select('id, file_path, cleanup_after').eq('gallery_business_id', auth.business.id)
+          .in('id', data.files.map(file => file.id)).gt('cleanup_after', new Date(now()).toISOString());
+        if (!lookupError && rows?.length) {
+          const seconds = Math.min(300, ...rows.map(row => Math.floor((Date.parse(row.cleanup_after) - now()) / 1000)));
+          if (seconds > 0) {
+            const { data: signed, error: signingError } = await db.storage.from('photobooth-downloads')
+              .createSignedUrls(rows.map(row => row.file_path), seconds);
+            if (!signingError && signed) {
+              const urls = new Map(signed.filter(item => !item.error && item.signedUrl).map(item => [item.path, item.signedUrl]));
+              const paths = new Map(rows.map(row => [row.id, row.file_path]));
+              data.files = data.files.map(file => ({ ...file, thumbnailUrl: urls.get(paths.get(file.id)) || null }));
+            }
+          }
+        }
+      }
       if (params.p_file_id) {
         if (!selected) return sendJson(response, 404, { ok: false, status: 'photo_unavailable' });
         const seconds = Math.min(300, Math.floor((Date.parse(selected.expiresAt) - now()) / 1000));

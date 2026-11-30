@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import { Folder, Image, RefreshCw, ChevronRight } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Folder, Image, RefreshCw, ChevronRight, Printer, Download } from 'lucide-react';
+import { fetchGalleryImage, downloadGalleryImage, printGalleryImage } from './gallery-image-actions.mjs';
 import './business-gallery.css';
 
 const timestamp = value => new Intl.DateTimeFormat('en-PH', {
@@ -22,6 +23,41 @@ export default function BusinessGallery() {
   const [preview, setPreview] = useState(null);
   const [previewError, setPreviewError] = useState('');
   const [previewRevision, setPreviewRevision] = useState(0);
+  const [action, setAction] = useState('');
+  const [actionError, setActionError] = useState('');
+  const actionController = useRef(null);
+
+  useEffect(() => {
+    setActionError(''); setAction('');
+    return () => { actionController.current?.abort(); actionController.current = null; };
+  }, [selected]);
+
+  const imageAction = async kind => {
+    if (!selected || action) return;
+    const popup = kind === 'print' ? window.open('', '_blank', 'popup') : null;
+    if (kind === 'print' && !popup) {
+      setActionError('Allow pop-ups for PhotoTags to open the print view.');
+      return;
+    }
+    if (popup) { popup.opener = null; popup.document.title = 'Preparing image'; popup.document.body.textContent = 'Preparing image for printing…'; }
+    const controller = new AbortController();
+    actionController.current = controller;
+    const timer = window.setTimeout(() => controller.abort(), 30000);
+    setAction(kind); setActionError('');
+    try {
+      const blob = await fetchGalleryImage(selected.id, controller.signal);
+      if (kind === 'print') await printGalleryImage(popup, blob, selected.name);
+      else downloadGalleryImage(blob, selected.name);
+    } catch {
+      popup?.close();
+      if (actionController.current === controller) {
+        setActionError('Could not prepare this image. It may have expired. Please try again.');
+      }
+    } finally {
+      window.clearTimeout(timer);
+      if (actionController.current === controller) { actionController.current = null; setAction(''); }
+    }
+  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -96,7 +132,10 @@ export default function BusinessGallery() {
             <div>
               <div className="gallery-files" aria-label="Finished layouts">
                 {data.files.length ? data.files.map(file => <button type="button" key={file.id} aria-pressed={selected?.id === file.id} onClick={() => setSelected(file)}>
-                  <Image size={22} /><span><strong>{file.name}</strong><small>{timestamp(file.createdAt)}</small></span>
+                  <span className="gallery-thumbnail" aria-hidden="true">
+                    <Image size={22} />
+                    {file.thumbnailUrl ? <img src={file.thumbnailUrl} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }} /> : null}
+                  </span><span><strong>{file.name}</strong><small>{timestamp(file.createdAt)}</small></span>
                 </button>) : <p>No layouts remain in this folder.</p>}
               </div>
               {data.total > 24 ? <div className="gallery-pagination"><button type="button" disabled={page <= 1} onClick={() => setPage(n => n - 1)}>Previous</button><span>Page {page} of {Math.ceil(data.total / 24)}</span><button type="button" disabled={page * 24 >= data.total} onClick={() => setPage(n => n + 1)}>Next</button></div> : null}
@@ -104,6 +143,11 @@ export default function BusinessGallery() {
             <aside className="gallery-preview" aria-label="File preview" aria-live="polite">
               {!selected ? <p>Select a layout to preview it here.</p> : <>
                 <strong>{selected.name}</strong>
+                <div className="gallery-image-actions">
+                  <button type="button" onClick={() => imageAction('print')} disabled={Boolean(action)}><Printer size={16} />{action === 'print' ? 'Preparing…' : 'Print'}</button>
+                  <button type="button" onClick={() => imageAction('download')} disabled={Boolean(action)}><Download size={16} />{action === 'download' ? 'Preparing…' : 'Download'}</button>
+                </div>
+                {actionError ? <p role="alert">{actionError}</p> : null}
                 {previewError ? <><p>{previewError}</p><button type="button" onClick={() => setPreviewRevision(n => n + 1)}>Reload preview</button></> : preview ? <>
                   <img src={preview.url} alt={`Finished layout ${selected.name}`} onError={() => setPreviewError('The preview link has expired. Reload to view it again.')} />
                   <a href={preview.url} target="_blank" rel="noreferrer">Open full image</a>
