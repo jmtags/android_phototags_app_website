@@ -143,6 +143,33 @@ print dialogs; they do not establish driver/printer compatibility or physical
 output. The flag's behavior is documented in the
 [Chromium source](https://github.com/chromium/chromium/blob/main/chrome/common/chrome_switches.h).
 
+### Mac Chrome without the Print confirmation
+
+Download `/downloads/PhotoTags-Silent-Print.command` in the Auto print settings.
+Open Terminal and run:
+
+```sh
+bash "$HOME/Downloads/PhotoTags-Silent-Print.command"
+```
+
+If the browser saved it outside Downloads, use the actual downloaded path. The
+launcher finds Chrome in `/Applications` or the user's `~/Applications` folder.
+It uses macOS `open -n -a ... --args` to launch a separate browser instance with
+the dedicated `~/Library/Application Support/PhotoTags/PrintBrowser` profile.
+The setup and silent modes share this profile and saved printer settings.
+
+Choose **1** to select and test the physical printer once. Close all PhotoTags
+Print Browser windows, rerun the launcher, and choose **2** for silent printing.
+Then turn Auto print on in the gallery and keep the print window open. The same
+Chrome `--kiosk-printing` flag is used on Windows and Mac. Normal Chrome browsing
+remains separate. The script does not use sudo, edit system printer settings,
+disable macOS security, or embed login credentials.
+
+The `.command` file must retain LF line endings (specified in `.gitattributes`).
+Running it through Terminal does not require a downloaded executable bit. macOS
+launching and physical printer output require verification on the actual Mac;
+Windows-hosted browser tests do not establish Mac hardware compatibility.
+
 ## Validation
 
 `npm test` covers ownership, re-pairing isolation, retention, incomplete uploads,

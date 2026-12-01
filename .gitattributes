@@ -1,1 +1,2 @@
 public/manuals/*.pdf binary
+public/downloads/*.command text eol=lf

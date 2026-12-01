@@ -51,12 +51,14 @@ export default function GalleryAutoPrint({ businessId, deviceId, onArrivals }) {
     </div>
     <p>For this gallery session and selected device only. Keep the print window open. Your browser normally shows a print dialog for each image; silent printing requires a configured kiosk/browser setup.</p>
     <details className="gallery-silent-setup">
-      <summary>Windows Chrome: print without clicking Print</summary>
-      <p><a href="/downloads/PhotoTags-Silent-Print.cmd" download>Download PhotoTags Silent Print launcher</a>. Run it on the printing PC.</p>
+      <summary>Windows / Mac Chrome: print without clicking Print</summary>
+      <p>Download the launcher for the computer connected to your printer:</p>
+      <ul><li><a href="/downloads/PhotoTags-Silent-Print.cmd" download>Windows — Chrome launcher</a>: download and double-click the .cmd file.</li>
+        <li><a href="/downloads/PhotoTags-Silent-Print.command" download>Mac — Chrome launcher</a>: download, open Terminal and run <code>bash "$HOME/Downloads/PhotoTags-Silent-Print.command"</code>.</li></ul>
       <ol><li>Choose <strong>1 — printer setup</strong>. Log in, open a layout and use Print once to select your physical printer, paper size and copies.</li>
         <li>Close all PhotoTags Print Browser windows. Run the launcher again and choose <strong>2 — silent printing</strong>.</li>
         <li>Log in if needed, select the device and turn Auto print on. Keep its print window open.</li></ol>
-      <p>Always use this launcher for silent printing. A regular Chrome window will still ask you to click Print. Your ordinary Chrome profile is separate. The website cannot detect whether Chrome was launched in silent mode.</p>
+      <p>These steps are the same on Windows and Mac. Always use the launcher for silent printing. A regular Chrome window will still ask you to click Print. Your ordinary Chrome profile is separate. The website cannot detect whether Chrome was launched in silent mode.</p>
     </details>
     <p role="status">{message}</p>
   </section>;
