@@ -12,6 +12,7 @@
 .gallery-heading h2{margin:0}.gallery-heading p{margin-bottom:0;max-width:650px}.gallery-heading button{flex-shrink:0;display:flex;align-items:center;gap:8px}
 .gallery-note{font-size:13px;color:#637188;background:#f4f7fb;padding:12px;border-radius:8px}
 .gallery-breadcrumb{display:flex;align-items:center;gap:8px;margin:20px 0}.gallery-breadcrumb button{padding:6px 10px}.business-gallery button:disabled{opacity:.55;cursor:default}
+.gallery-breadcrumb{flex-wrap:wrap}.gallery-breadcrumb button[aria-pressed=true]{background:#153864;color:#fff;border-color:#5279a6}.gallery-update-status{font-size:13px;color:#cfdaeb}
 .gallery-folders{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
 .gallery-folders button{display:flex;flex-direction:column;align-items:flex-start;gap:9px;padding:20px;border:1px solid #dce2ed;border-radius:12px;background:#f8fafc;color:#244768;text-align:left;cursor:pointer;font:inherit}
 .gallery-folders button:hover,.gallery-files button:hover{background:#edf4fd}.gallery-folders span{font-size:13px;color:#637188}

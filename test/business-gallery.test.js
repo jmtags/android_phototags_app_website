@@ -161,6 +161,33 @@ test('filters reject malformed dates, UUIDs, sort orders and unbounded pages', (
   }
 });
 
+test('live latest resolves the newest folder and page on each refresh instead of retaining stale date/sort filters', async () => {
+  await pg.exec(`insert into photo_downloads(code,file_path,created_at,cleanup_after,gallery_business_id,gallery_device_id)
+    select 'latest-'||n,'captures/latest-'||n||'.jpg','2026-12-01T01:00:00Z'::timestamptz+n*interval '1 second',
+      now()+interval '1 day','${A}','latest' from generate_series(1,26) n;
+    insert into storage.objects(bucket_id,name) select 'photobooth-downloads','captures/latest-'||n||'.jpg' from generate_series(1,26) n;`);
+  const handler = createGalleryHandler({ createClient: () => ({
+    rpc: async (_, params) => ({ data: await report(params) }),
+    from: () => ({ select() { return this; }, eq() { return this; }, in() { return this; }, async gt() { return { data: [] }; } })
+  }), authenticate: async () => ({ business: { id: A, status: 'active' } }) });
+  const url = '/?latest=1&deviceId=latest&day=2026-11-30&page=2&sort=oldest';
+  const first = await call(handler, { url });
+  assert.equal(first.code, 200); assert.equal(first.body.latest, true);
+  assert.equal(first.body.day, '2026-12-01'); assert.equal(first.body.page, 1);
+  assert.equal(first.body.files[0].name, 'latest-26.jpg');
+  await pg.exec(`insert into photo_downloads(code,file_path,created_at,cleanup_after,gallery_business_id,gallery_device_id)
+    values ('latest-27','captures/latest-27.jpg','2026-12-01T01:01:00Z',now()+interval '1 day','${A}','latest');
+    insert into storage.objects(bucket_id,name) values ('photobooth-downloads','captures/latest-27.jpg');`);
+  assert.equal((await call(handler, { url })).body.files[0].name, 'latest-27.jpg');
+  await pg.exec(`insert into photo_downloads(code,file_path,created_at,cleanup_after,gallery_business_id,gallery_device_id)
+    values ('latest-midnight','captures/latest-midnight.jpg','2026-12-01T16:00:00Z',now()+interval '1 day','${A}','latest');
+    insert into storage.objects(bucket_id,name) values ('photobooth-downloads','captures/latest-midnight.jpg');`);
+  const midnight = await call(handler, { url });
+  assert.equal(midnight.body.day, '2026-12-02'); assert.equal(midnight.body.files[0].name, 'latest-midnight.jpg');
+  const historical = await call(handler, { url: '/?deviceId=latest&day=2026-12-01&page=2&sort=oldest' });
+  assert.equal(historical.body.latest, false); assert.equal(historical.body.day, '2026-12-01'); assert.equal(historical.body.page, 2);
+});
+
 async function watchReport(params = {}) {
   const args = { p_business_id: A, p_device_id: 'watch', p_after: null,
     p_after_id: '00000000-0000-0000-0000-000000000000', ...params };

@@ -47,8 +47,15 @@ function createGalleryHandler({ createClient = createClientFromEnv, authenticate
     try { params = galleryParams(new URL(request.url, 'https://phototags.local').searchParams, auth.business.id); }
     catch { return sendJson(response, 400, { ok: false, status: 'invalid_gallery_filters' }); }
     try {
-      const { data, error } = await db.rpc('business_photo_gallery', params);
+      const latest = search.get('latest') === '1' && !params.p_file_id;
+      if (latest) { params.p_day = null; params.p_page = 1; params.p_ascending = false; }
+      let { data, error } = await db.rpc('business_photo_gallery', params);
       if (error || !data) return sendJson(response, 503, { ok: false, status: 'gallery_unavailable' });
+      if (latest && data.days?.length) {
+        params.p_day = data.days[0].date;
+        ({ data, error } = await db.rpc('business_photo_gallery', params));
+        if (error || !data) return sendJson(response, 503, { ok: false, status: 'gallery_unavailable' });
+      }
       const selected = data.selected;
       delete data.selected;
       // Sign only the current page's owned files; never accept client paths.
@@ -77,7 +84,7 @@ function createGalleryHandler({ createClient = createClientFromEnv, authenticate
         if (signingError || !signed?.signedUrl) return sendJson(response, 503, { ok: false, status: 'preview_unavailable' });
         data.preview = { id: selected.id, url: signed.signedUrl, expiresAt: selected.expiresAt };
       }
-      return sendJson(response, 200, { ok: true, ...data, page: params.p_page, pageSize: 24 });
+      return sendJson(response, 200, { ok: true, ...data, day: params.p_day, latest, page: params.p_page, pageSize: 24 });
     } catch { return sendJson(response, 503, { ok: false, status: 'gallery_unavailable' }); }
   };
 }

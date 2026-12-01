@@ -101,6 +101,17 @@ the directory refreshes again. A View latest layouts button opens the newest dat
 folder when arrivals belong to another day. Existing thumbnail URLs are reused
 until near expiry to avoid downloading all original images every ten seconds.
 
+The default **Latest images** view resolves the newest available date on the
+server on every refresh, always using newest-first/page one. It follows new
+uploads and date changes without pinning the live list to a previously opened
+folder. **Date folders**, older pages and custom sorting remain explicit browsing
+choices; click Latest images to return to the live list. The existing preview
+stays open while the live list updates. The gallery displays its last successful
+update time. Every list refresh bypasses browser caches and uses a unique query
+value. If another refresh is requested while a fetch is in flight, one follow-up
+fetch is queued so an arrival does not get lost behind an older response. This
+uses the existing gallery RPC and requires no additional database migration.
+
 Normal browser print dialogs still apply. The website cannot enable silent
 printing; unattended output requires an externally configured kiosk/browser
 printing setup. The `afterprint` event does not confirm paper output or distinguish
