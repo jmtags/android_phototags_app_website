@@ -26,6 +26,23 @@ function createGalleryHandler({ createClient = createClientFromEnv, authenticate
     const auth = await authenticate(request, db);
     if (!auth) return sendJson(response, 401, { ok: false, status: 'unauthenticated' });
     if (auth.business.status !== 'active') return sendJson(response, 403, { ok: false, status: 'business_inactive' });
+    const search = new URL(request.url, 'https://phototags.local').searchParams;
+    if (search.get('watch') === '1') {
+      const device = search.get('deviceId');
+      const after = search.get('after');
+      const afterId = search.get('afterId') || '00000000-0000-0000-0000-000000000000';
+      if (!device || device.length > 200 || (after && (!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|[+-]\d\d:\d\d)$/.test(after) || !Number.isFinite(Date.parse(after))))
+        || !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(afterId)) {
+        return sendJson(response, 400, { ok: false, status: 'invalid_gallery_filters' });
+      }
+      try {
+        const { data, error } = await db.rpc('business_photo_gallery_watch', {
+          p_business_id: auth.business.id, p_device_id: device, p_after: after || null, p_after_id: afterId
+        });
+        if (error || !data) return sendJson(response, 503, { ok: false, status: 'gallery_watch_unavailable' });
+        return sendJson(response, 200, { ok: true, ...data });
+      } catch { return sendJson(response, 503, { ok: false, status: 'gallery_watch_unavailable' }); }
+    }
     let params;
     try { params = galleryParams(new URL(request.url, 'https://phototags.local').searchParams, auth.business.id); }
     catch { return sendJson(response, 400, { ok: false, status: 'invalid_gallery_filters' }); }

@@ -65,6 +65,52 @@ business ownership filter and the same retention cap. Thumbnail display contains
 the whole layout without cropping; it uses the existing original image and does
 not require Supabase image transformation or another database migration.
 
+## Auto print new arrivals
+
+Apply `supabase/migrations/202612010001_business_gallery_watch.sql` after the base
+gallery migration. It adds a read-only, service-role-only function; it does not
+change existing photos, licensing, payments, devices, or Light records. The same
+SQL is appended to the fresh-install setup script. No Android update is needed
+beyond the existing gallery-enabled app.
+
+In Photo gallery, select a device and turn **Auto print new layouts** on. Allow
+the print pop-up and keep it open. Auto print starts off each time the gallery
+opens and is enabled only for that browser/gallery session and device. It keeps
+working while a date folder or image preview is open. Refreshing/reloading does
+not silently re-arm it. Switching devices, leaving the gallery, closing the print
+window, or turning the switch off stops the session and discards pending jobs.
+An already open print dialog must be completed or canceled in that dialog.
+
+The first watch request records the server time and skips existing images.
+Subsequent checks run about every ten seconds while idle (background tabs can be
+throttled by the browser). Arrival time is the private Storage object's creation
+time, so a layout whose upload finishes later is detected even if its metadata
+row was created earlier. All date folders for the selected device are watched,
+including across midnight. Cursor timestamp precision and ID tie-breaking allow
+24-file batches to be drained without skipping equal timestamps. Only completed,
+unexpired files owned by the current business are returned.
+
+Jobs are sent to one reusable print window sequentially. The next job waits for
+the prior `afterprint` event. An in-session seen-ID set prevents duplicate updates,
+and a browser Web Lock prevents two tabs from automatically printing for the same
+business/device at once. Browsers without Web Locks offer manual printing only.
+The current main preview remains in place; a new-layout notice lets the user
+refresh the directory when convenient.
+
+Normal browser print dialogs still apply. The website cannot enable silent
+printing; unattended output requires an externally configured kiosk/browser
+printing setup. The `afterprint` event does not confirm paper output or distinguish
+Print from Cancel. Canceled/failed/ambiguous jobs are never retried automatically;
+use the manual Print button for missed layouts. Network/authentication/setup
+failures stop and turn off Auto print rather than issuing uncertain duplicate
+jobs. A new session skips all files that already exist when it starts.
+
+Tests exercise the SQL cursor and ownership boundaries, queue ordering,
+deduplication, stopping, and ambiguous failure behavior. Browser checks mock
+uploads and print dialogs; they do not verify a physical printer or live merchant
+session. References: [browser print behavior](https://developer.mozilla.org/en-US/docs/Web/API/Window/print),
+[afterprint](https://developer.mozilla.org/en-US/docs/Web/API/Window/afterprint_event).
+
 ## Validation
 
 `npm test` covers ownership, re-pairing isolation, retention, incomplete uploads,

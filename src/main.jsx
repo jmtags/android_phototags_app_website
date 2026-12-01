@@ -2227,7 +2227,7 @@ function BusinessPage() {
         <button type="button" aria-pressed={portalTab === 'overview'} onClick={() => setPortalTab('overview')}>Overview</button>
         <button type="button" aria-pressed={portalTab === 'gallery'} onClick={() => setPortalTab('gallery')}>Photo gallery</button>
       </nav>
-      {portalTab === 'gallery' ? <BusinessGallery /> : <>
+      {portalTab === 'gallery' ? <BusinessGallery businessId={dashboard.business.id} /> : <>
       <section className="business-status-grid">
         <article><span>PayMongo keys</span><strong>{settings.paymongoConnected ? 'Saved' : 'Not configured'}</strong></article>
         <article><span>QRPH</span><strong>{settings.qrphEnabled ? 'Enabled' : 'Not enabled'}</strong></article>

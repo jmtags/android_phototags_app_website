@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Folder, Image, RefreshCw, ChevronRight, Printer, Download } from 'lucide-react';
 import { fetchGalleryImage, downloadGalleryImage, printGalleryImage } from './gallery-image-actions.mjs';
 import './business-gallery.css';
+import GalleryAutoPrint from './GalleryAutoPrint';
 
 const timestamp = value => new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'medium'
@@ -10,7 +11,7 @@ const dayLabel = value => new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium'
 }).format(new Date(`${value}T00:00:00+08:00`));
 
-export default function BusinessGallery() {
+export default function BusinessGallery({ businessId }) {
   const [device, setDevice] = useState('');
   const [day, setDay] = useState('');
   const [sort, setSort] = useState('newest');
@@ -26,6 +27,7 @@ export default function BusinessGallery() {
   const [action, setAction] = useState('');
   const [actionError, setActionError] = useState('');
   const actionController = useRef(null);
+  const [newLayouts, setNewLayouts] = useState(0);
 
   useEffect(() => {
     setActionError(''); setAction('');
@@ -62,7 +64,7 @@ export default function BusinessGallery() {
   useEffect(() => {
     const controller = new AbortController();
     let active = true;
-    setLoading(true); setError(''); setSelected(null); setPreview(null);
+    setLoading(true); setError(''); setSelected(null); setPreview(null); setNewLayouts(0);
     const timer = window.setTimeout(() => controller.abort(), 20000);
     const params = new URLSearchParams({ deviceId: device, day, sort, page: String(page) });
     (async () => {
@@ -112,6 +114,8 @@ export default function BusinessGallery() {
     <div className="gallery-devices" aria-label="Devices">
       {(data?.devices || (device ? [device] : [])).map(id => <button type="button" key={id} aria-pressed={device === id} onClick={() => chooseDevice(id)}>{id}</button>)}
     </div>
+    <GalleryAutoPrint businessId={businessId} deviceId={device} onArrivals={count => setNewLayouts(n => n + count)} />
+    {newLayouts > 0 ? <button className="gallery-new-layouts" type="button" onClick={() => setRevision(n => n + 1)}>{newLayouts} new {newLayouts === 1 ? 'layout' : 'layouts'} received — refresh list</button> : null}
     {error ? <p role="alert">{error}</p> : null}
     {loading ? <p role="status">Loading gallery…</p> : null}
     {!loading && !error && data ? <>

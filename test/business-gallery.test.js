@@ -10,10 +10,11 @@ const B = '22222222-2222-4222-8222-222222222222';
 const FILE = '33333333-3333-4333-8333-333333333333';
 let pg;
 const migration = readFileSync('supabase/migrations/202611300001_business_photo_gallery.sql', 'utf8');
+const watchMigration = readFileSync('supabase/migrations/202612010001_business_gallery_watch.sql', 'utf8');
 test.before(async () => {
   pg = await PGlite.create();
   await pg.exec(`create role anon; create role authenticated; create role service_role;
-    create schema storage; create table storage.objects(bucket_id text, name text);
+    create schema storage; create table storage.objects(bucket_id text, name text, created_at timestamptz default now());
     create table businesses(id uuid primary key);
     create table devices(device_id text primary key, business_id uuid);
     create table photo_downloads(id uuid primary key default gen_random_uuid(), code text,
@@ -22,6 +23,8 @@ test.before(async () => {
     insert into devices values ('booth-a','${A}'), ('booth-b','${B}');`);
   await pg.exec(migration);
   await pg.exec(migration);
+  await pg.exec(watchMigration);
+  await pg.exec(watchMigration);
   await pg.exec(`insert into photo_downloads (id, code, file_path, created_at, cleanup_after, gallery_business_id, gallery_device_id)
     values ('${FILE}', 'layout', 'captures/layout.jpg', now(), now()+interval '7 days', '${A}', 'booth-a'),
       (gen_random_uuid(), 'expired', 'captures/expired.jpg', now()-interval '8 days', now()-interval '1 day', '${A}', 'booth-a'),
@@ -155,6 +158,57 @@ test('handler requires an active business session and signs only owned paths', a
 test('filters reject malformed dates, UUIDs, sort orders and unbounded pages', () => {
   for (const query of ['day=2026-02-30','day=bad','fileId=../../private','sort=oops','page=-1','page=1000001']) {
     assert.throws(() => galleryParams(new URLSearchParams(query), A));
+  }
+});
+
+async function watchReport(params = {}) {
+  const args = { p_business_id: A, p_device_id: 'watch', p_after: null,
+    p_after_id: '00000000-0000-0000-0000-000000000000', ...params };
+  const result = await pg.query(`select business_photo_gallery_watch(${Object.keys(args).map((key, i) => `${key} => $${i + 1}`).join(',')}) result`, Object.values(args));
+  return result.rows[0].result;
+}
+
+test('watch skips historical files on enable, scopes ownership, and drains tied timestamps without duplicates', async () => {
+  await pg.exec(`insert into photo_downloads(code,file_path,created_at,cleanup_after,gallery_business_id,gallery_device_id)
+    select 'watch-'||n,'captures/watch-'||n||'.jpg','2026-11-01Z',now()+interval '1 day','${A}','watch' from generate_series(1,27) n;
+    insert into storage.objects select 'photobooth-downloads','captures/watch-'||n||'.jpg',
+      case when n=27 then '2026-11-30T16:00:00.123457Z'::timestamptz else '2026-11-30T16:00:00.123456Z'::timestamptz end from generate_series(1,27) n;`);
+  const initial = await watchReport();
+  assert.deepEqual(initial.files, []); assert.ok(initial.cursor.after);
+  await pg.exec(`insert into photo_downloads(code,file_path,created_at,cleanup_after,gallery_business_id,gallery_device_id)
+    values ('watch-pending','captures/watch-pending.jpg','2026-11-01Z',now()+interval '1 day','${A}','watch'),
+      ('watch-expired','captures/watch-expired.jpg','2026-11-01Z',now()-interval '1 second','${A}','watch');
+    insert into storage.objects values ('photobooth-downloads','captures/watch-expired.jpg','2026-11-30T16:00:00.123458Z');`);
+  const first = await watchReport({ p_after: '2026-11-30T16:00:00Z' });
+  assert.equal(first.files.length, 24);
+  const second = await watchReport({ p_after: first.cursor.after, p_after_id: first.cursor.afterId });
+  assert.equal(second.files.length, 3);
+  assert.equal(new Set([...first.files, ...second.files].map(file => file.id)).size, 27);
+  assert.equal(second.files[2].name, 'watch-27.jpg');
+  const empty = await watchReport({ p_after: second.cursor.after, p_after_id: second.cursor.afterId });
+  assert.deepEqual(empty.files, []); assert.deepEqual(empty.cursor, second.cursor);
+  // The metadata row can predate the cursor; completion time determines arrival.
+  await pg.exec(`insert into storage.objects values ('photobooth-downloads','captures/watch-pending.jpg','2026-11-30T16:00:00.123459Z')`);
+  const completed = await watchReport({ p_after: second.cursor.after, p_after_id: second.cursor.afterId });
+  assert.deepEqual(completed.files.map(file => file.name), ['watch-pending.jpg']);
+  assert.deepEqual((await watchReport({ p_business_id: B, p_after: '2026-11-30T16:00:00Z' })).files, []);
+  assert.deepEqual((await watchReport({ p_device_id: 'another-device', p_after: '2026-11-30T16:00:00Z' })).files, []);
+  const permissions = await pg.query(`select has_function_privilege('anon', 'business_photo_gallery_watch(uuid,text,timestamptz,uuid)', 'execute') allowed`);
+  assert.equal(permissions.rows[0].allowed, false);
+  assert.ok(readFileSync('supabase/one_time_supabase_setup.sql', 'utf8').replace(/\r/g, '').includes(watchMigration.replace(/\r/g, '')));
+});
+
+test('watch endpoint uses the session business, validates cursors and keeps microsecond precision', async () => {
+  let received;
+  const handler = createGalleryHandler({ createClient: () => ({ rpc: async (name, params) => {
+    assert.equal(name, 'business_photo_gallery_watch'); received = params;
+    return { data: await watchReport(params) };
+  } }), authenticate: async () => ({ business: { id: A, status: 'active' } }) });
+  const result = await call(handler, { url: `/?watch=1&deviceId=watch&businessId=${B}&after=2026-11-30T16:00:00.123456Z` });
+  assert.equal(result.code, 200); assert.equal(received.p_business_id, A);
+  assert.equal(received.p_after, '2026-11-30T16:00:00.123456Z');
+  for (const url of ['/?watch=1', '/?watch=1&deviceId=watch&after=bad', '/?watch=1&deviceId=watch&afterId=bad']) {
+    assert.equal((await call(handler, { url })).code, 400);
   }
 });
 
