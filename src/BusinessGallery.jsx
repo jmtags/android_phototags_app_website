@@ -3,6 +3,7 @@ import { Folder, Image, RefreshCw, ChevronRight, Printer, Download } from 'lucid
 import { fetchGalleryImage, downloadGalleryImage, printGalleryImage } from './gallery-image-actions.mjs';
 import './business-gallery.css';
 import GalleryAutoPrint from './GalleryAutoPrint';
+import GalleryDevices from './GalleryDevices';
 
 const timestamp = value => new Intl.DateTimeFormat('en-PH', {
   timeZone: 'Asia/Manila', dateStyle: 'medium', timeStyle: 'medium'
@@ -155,9 +156,7 @@ export default function BusinessGallery({ businessId }) {
       <button className="outline-button" type="button" disabled={loading} onClick={() => setRevision(n => n + 1)}><RefreshCw size={16} /> Refresh</button>
     </div>
     <p className="gallery-note">New uploads require the gallery-enabled Android update and secure device pairing. Older QR uploads cannot be linked to a business account.</p>
-    <div className="gallery-devices" aria-label="Devices">
-      {(data?.devices || (device ? [device] : [])).map(id => <button type="button" key={id} aria-pressed={device === id} onClick={() => chooseDevice(id)}>{id}</button>)}
-    </div>
+    <GalleryDevices key={businessId} businessId={businessId} devices={data?.devices || (device ? [device] : [])} device={device} onChoose={chooseDevice} />
     <GalleryAutoPrint businessId={businessId} deviceId={device} onArrivals={count => { setNewLayouts(n => n + count); refreshDirectory.current(); }} />
     {newLayouts > 0 && !live ? <button className="gallery-new-layouts" type="button" onClick={showLatest}>View latest layouts ({newLayouts} new)</button> : null}
     {updatedAt ? <p className="gallery-update-status" role="status">{live ? 'Live latest images' : 'Browsing date folders'} · Updated {new Intl.DateTimeFormat('en-PH', { timeZone: 'Asia/Manila', timeStyle: 'medium' }).format(updatedAt)}</p> : null}

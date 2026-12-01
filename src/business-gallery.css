@@ -7,6 +7,9 @@
 .business-portal-nav button,.gallery-devices button,.gallery-breadcrumb button,.gallery-pagination button,.gallery-preview button{border:1px solid #dce2ed;border-radius:9px;background:#fff;padding:10px 16px;color:#35465d;font:inherit;cursor:pointer}
 .business-portal-nav button[aria-pressed=true],.gallery-devices button[aria-pressed=true]{background:#153864;border-color:#153864;color:#fff}
 .gallery-devices button{flex-shrink:0;font-size:13px;max-width:300px;overflow-wrap:anywhere;text-align:left}
+.gallery-devices strong,.gallery-devices small{display:block}.gallery-devices small{font-size:11px;opacity:.8;margin-top:4px;font-weight:400}
+.gallery-label-button,.gallery-label-editor button,.gallery-label-message button{border:1px solid #7a9cc7;border-radius:8px;padding:7px 12px;background:#fff;color:#234568;font:inherit;cursor:pointer}
+.gallery-label-editor{display:grid;gap:8px;max-width:440px;margin-bottom:16px}.gallery-label-editor label small{display:block;overflow-wrap:anywhere;margin-top:4px}.gallery-label-editor input{box-sizing:border-box;min-width:0;width:100%;padding:10px;border:1px solid #7a9cc7;border-radius:8px;background:#fff;color:#234568;font:inherit}.gallery-label-editor small,.gallery-label-message{font-size:13px;color:#cfdaeb}.gallery-label-editor>div{display:flex;gap:8px}
 .business-gallery button:focus-visible,.business-gallery a:focus-visible,.business-portal-nav button:focus-visible{outline:3px solid #438df4;outline-offset:3px}
 .gallery-heading,.gallery-controls,.gallery-pagination{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
 .gallery-heading h2{margin:0}.gallery-heading p{margin-bottom:0;max-width:650px}.gallery-heading button{flex-shrink:0;display:flex;align-items:center;gap:8px}

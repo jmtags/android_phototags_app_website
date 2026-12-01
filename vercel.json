@@ -1,5 +1,6 @@
 {
   "rewrites": [
+    { "source": "/api/business/device-labels", "destination": "/api/business?route=device-labels" },
     { "source": "/api/business/gallery", "destination": "/api/business?route=gallery" },
     {
       "source": "/api/business/transactions",
