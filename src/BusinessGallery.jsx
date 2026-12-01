@@ -28,6 +28,8 @@ export default function BusinessGallery({ businessId }) {
   const [actionError, setActionError] = useState('');
   const actionController = useRef(null);
   const [newLayouts, setNewLayouts] = useState(0);
+  const [refreshError, setRefreshError] = useState('');
+  const refreshDirectory = useRef(() => {});
 
   useEffect(() => {
     setActionError(''); setAction('');
@@ -62,28 +64,59 @@ export default function BusinessGallery({ businessId }) {
   };
 
   useEffect(() => {
-    const controller = new AbortController();
     let active = true;
+    let controller;
+    let inFlight = false;
     setLoading(true); setError(''); setSelected(null); setPreview(null); setNewLayouts(0);
-    const timer = window.setTimeout(() => controller.abort(), 20000);
+    setRefreshError('');
     const params = new URLSearchParams({ deviceId: device, day, sort, page: String(page) });
-    (async () => {
+    const load = async (initial = false) => {
+      if (inFlight || !active) return;
+      inFlight = true;
+      controller = new AbortController();
+      const timer = window.setTimeout(() => controller.abort(), 20000);
       try {
         const response = await fetch(`/api/business/gallery?${params}`, { signal: controller.signal });
         const payload = await response.json();
+        if (response.status === 401 || response.status === 403) {
+          if (active) { setData(null); setSelected(null); setError('Your business session has expired. Log in again to view the gallery.'); }
+          return;
+        }
         if (!response.ok || !payload.ok) throw new Error();
         if (!active) return;
-        setData(payload);
+        setError(''); setRefreshError('');
+        setData(current => ({ ...payload, files: payload.files.map(file => {
+          const previous = current?.files.find(item => item.id === file.id);
+          // Avoid downloading every original again on each directory poll.
+          return previous?.thumbnailUrl && previous.thumbnailRefreshAt > Date.now()
+            ? { ...file, thumbnailUrl: previous.thumbnailUrl, thumbnailRefreshAt: previous.thumbnailRefreshAt }
+            : { ...file, thumbnailRefreshAt: Math.min(Date.now() + 240000, Date.parse(file.expiresAt) - 30000) };
+        }) }));
         if (device && !payload.devices.includes(device)) { setDevice(''); setDay(''); setPage(1); }
         else if (!device && payload.devices.length) setDevice(payload.devices[0]);
       } catch {
-        if (active) setError('The gallery is unavailable. Try refreshing, or contact support if this continues.');
+        if (active) {
+          if (initial) setError('The gallery is unavailable. Try refreshing, or contact support if this continues.');
+          else setRefreshError('Could not refresh the gallery. Retrying automatically…');
+        }
       } finally {
         window.clearTimeout(timer);
-        if (active) setLoading(false);
+        inFlight = false;
+        if (active && initial) setLoading(false);
       }
-    })();
-    return () => { active = false; controller.abort(); window.clearTimeout(timer); };
+    };
+    const refresh = () => load(false);
+    refreshDirectory.current = refresh;
+    load(true);
+    const interval = window.setInterval(refresh, 10000);
+    const resume = () => { if (!document.hidden) refresh(); };
+    document.addEventListener('visibilitychange', resume);
+    window.addEventListener('focus', refresh);
+    return () => {
+      active = false; controller?.abort(); window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', resume); window.removeEventListener('focus', refresh);
+      if (refreshDirectory.current === refresh) refreshDirectory.current = () => {};
+    };
   }, [device, day, sort, page, revision]);
 
   useEffect(() => {
@@ -107,15 +140,16 @@ export default function BusinessGallery({ businessId }) {
   const chooseDevice = value => { setDevice(value); setDay(''); setPage(1); setData(null); };
   return <section className="business-card business-gallery" aria-label="Photo gallery">
     <div className="gallery-heading">
-      <div><h2>Photo gallery</h2><p>Finished layouts from your paired devices. Stored for 7 days from upload. All times are Philippine time.</p></div>
+      <div><h2>Photo gallery</h2><p>Finished layouts from your paired devices. Stored for 7 days from upload. Updates automatically every 10 seconds. All times are Philippine time.</p></div>
       <button className="outline-button" type="button" disabled={loading} onClick={() => setRevision(n => n + 1)}><RefreshCw size={16} /> Refresh</button>
     </div>
     <p className="gallery-note">New uploads require the gallery-enabled Android update and secure device pairing. Older QR uploads cannot be linked to a business account.</p>
     <div className="gallery-devices" aria-label="Devices">
       {(data?.devices || (device ? [device] : [])).map(id => <button type="button" key={id} aria-pressed={device === id} onClick={() => chooseDevice(id)}>{id}</button>)}
     </div>
-    <GalleryAutoPrint businessId={businessId} deviceId={device} onArrivals={count => setNewLayouts(n => n + count)} />
-    {newLayouts > 0 ? <button className="gallery-new-layouts" type="button" onClick={() => setRevision(n => n + 1)}>{newLayouts} new {newLayouts === 1 ? 'layout' : 'layouts'} received — refresh list</button> : null}
+    <GalleryAutoPrint businessId={businessId} deviceId={device} onArrivals={count => { setNewLayouts(n => n + count); refreshDirectory.current(); }} />
+    {newLayouts > 0 ? <button className="gallery-new-layouts" type="button" onClick={() => { setDay(data?.days[0]?.date || ''); setSort('newest'); setPage(1); setNewLayouts(0); refreshDirectory.current(); }}>View latest layouts ({newLayouts} new)</button> : null}
+    {refreshError ? <p role="status">{refreshError}</p> : null}
     {error ? <p role="alert">{error}</p> : null}
     {loading ? <p role="status">Loading gallery…</p> : null}
     {!loading && !error && data ? <>
@@ -138,7 +172,7 @@ export default function BusinessGallery({ businessId }) {
                 {data.files.length ? data.files.map(file => <button type="button" key={file.id} aria-pressed={selected?.id === file.id} onClick={() => setSelected(file)}>
                   <span className="gallery-thumbnail" aria-hidden="true">
                     <Image size={22} />
-                    {file.thumbnailUrl ? <img src={file.thumbnailUrl} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }} /> : null}
+                    {file.thumbnailUrl ? <img key={file.thumbnailUrl} src={file.thumbnailUrl} alt="" loading="lazy" decoding="async" onError={event => { event.currentTarget.hidden = true; }} /> : null}
                   </span><span><strong>{file.name}</strong><small>{timestamp(file.createdAt)}</small></span>
                 </button>) : <p>No layouts remain in this folder.</p>}
               </div>

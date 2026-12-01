@@ -94,8 +94,12 @@ Jobs are sent to one reusable print window sequentially. The next job waits for
 the prior `afterprint` event. An in-session seen-ID set prevents duplicate updates,
 and a browser Web Lock prevents two tabs from automatically printing for the same
 business/device at once. Browsers without Web Locks offer manual printing only.
-The current main preview remains in place; a new-layout notice lets the user
-refresh the directory when convenient.
+The directory refreshes automatically every ten seconds, even when Auto print is
+off, and refreshes immediately when the print watcher reports arrivals. Background
+updates preserve the current preview and page. On returning to the browser tab,
+the directory refreshes again. A View latest layouts button opens the newest date
+folder when arrivals belong to another day. Existing thumbnail URLs are reused
+until near expiry to avoid downloading all original images every ten seconds.
 
 Normal browser print dialogs still apply. The website cannot enable silent
 printing; unattended output requires an externally configured kiosk/browser
@@ -110,6 +114,34 @@ deduplication, stopping, and ambiguous failure behavior. Browser checks mock
 uploads and print dialogs; they do not verify a physical printer or live merchant
 session. References: [browser print behavior](https://developer.mozilla.org/en-US/docs/Web/API/Window/print),
 [afterprint](https://developer.mozilla.org/en-US/docs/Web/API/Window/afterprint_event).
+
+### Windows Chrome without the Print confirmation
+
+Download `/downloads/PhotoTags-Silent-Print.cmd` from the Auto print settings and
+run it on the PC connected to the printer. It uses the installed Google Chrome
+and a dedicated `%LOCALAPPDATA%\PhotoTags\PrintBrowser` profile, so ordinary Chrome
+windows do not absorb the launch flags or share this profile's printing settings.
+It does not edit the registry, install software, store credentials in the script,
+or change the Windows default printer.
+
+1. Choose **1 — one-time printer setup**. Log in to the business portal in the
+   new browser, open an image, and Print once with the normal dialog. Choose the
+   physical printer, correct paper/orientation and copies. Do not select Save as
+   PDF. This step saves the destination and settings in this dedicated profile.
+2. Close **all** PhotoTags Print Browser windows. Normal Chrome windows can remain
+   open. Run the launcher again and choose **2 — start silent printing**.
+3. Select the gallery device, turn Auto print on, allow its pop-up, and keep the
+   print window open. Chrome is launched with `--kiosk-printing`, which submits
+   print preview automatically using the saved printer/settings. Use this launcher
+   every time; opening the website in regular Chrome still requires confirmation.
+
+Close all dedicated windows before changing modes: Chrome can otherwise reuse an
+existing process and ignore new startup flags. The website cannot detect or
+enable this browser flag itself. A brief preview may appear during submission.
+Verify paper output on the actual printing PC. Automated browser checks simulate
+print dialogs; they do not establish driver/printer compatibility or physical
+output. The flag's behavior is documented in the
+[Chromium source](https://github.com/chromium/chromium/blob/main/chrome/common/chrome_switches.h).
 
 ## Validation
 
